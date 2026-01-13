@@ -124,6 +124,20 @@ export interface Character {
   actionsPerTurn: number;
   actionsRemaining: number;
   locationId: string;
+  x: number; // Grid X coordinate (0-13)
+  y: number; // Grid Y coordinate (0-13)
+}
+
+export interface Enemy {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  size: number; // 1 = 1x1, 2 = 2x2, etc.
+  hp: number;
+  maxHp: number;
+  isDead: boolean;
+  imageUrl?: string;
 }
 
 export interface Message {
@@ -143,7 +157,9 @@ export interface GameState {
   localMapUrl?: string;
   isMapLoading: boolean;
   players: Character[];
+  enemies: Enemy[];
   groundItems: (Item & { locationId: string; x: number; y: number })[];
   turnOrder: string[];
   currentTurnIndex: number;
+  combatMode: boolean;
 }

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Character, Message, GameState, Genre, Item, Equipment, Attributes } from './types';
+import { Character, Message, GameState, Genre, Item, Equipment, Attributes, Enemy } from './types';
 import { WORLD_LORE } from './constants';
 import { gmService } from './services/geminiService';
 import CharacterSheet from './components/CharacterSheet';
@@ -16,9 +16,11 @@ const App: React.FC = () => {
     activePlayerId: '',
     isMapLoading: false,
     players: [],
+    enemies: [],
     groundItems: [],
     turnOrder: [],
-    currentTurnIndex: 0
+    currentTurnIndex: 0,
+    combatMode: false
   });
 
   const [view, setView] = useState<'start' | 'creation' | 'game'>('start');
@@ -98,6 +100,13 @@ const App: React.FC = () => {
     });
   };
 
+  const updateEnemyImage = (enemyId: string, url: string) => {
+      setGameState(prev => ({
+          ...prev,
+          enemies: prev.enemies.map(e => e.id === enemyId ? { ...e, imageUrl: url } : e)
+      }));
+  };
+
   const handleCharComplete = async (char: Character) => {
     setMyCharId(char.id);
     
@@ -160,7 +169,7 @@ const App: React.FC = () => {
     });
 
     // Trigger Token Generation
-    gmService.generateTokenImage(char.class, char.genre, char.gender, char.name).then(tokenUrl => {
+    gmService.generateTokenImage(char.class, char.genre, char.gender, char.race, char.name).then(tokenUrl => {
         if (tokenUrl) {
             setGameState(prev => ({
                 ...prev,
@@ -198,12 +207,39 @@ const App: React.FC = () => {
     });
   };
 
+  const calculateSpeed = (char: Character): number => {
+     // Base 4 squares + 1 per 2 points of Dex > 10. Min 2.
+     const dexBonus = Math.floor((char.baseAttributes.dexterity - 10) / 2);
+     return Math.max(2, 4 + dexBonus);
+  };
+
+  const handleManualMove = async (x: number, y: number) => {
+    if (!myCharId) return;
+    const self = gameState.players.find(p => p.id === myCharId);
+    if (!self) return;
+
+    if (self.actionsRemaining <= 0) {
+        alert("Sin acciones disponibles este turno.");
+        return;
+    }
+
+    // Update local state first for responsiveness
+    setGameState(prev => ({
+        ...prev,
+        players: prev.players.map(p => p.id === myCharId ? { ...p, x, y, actionsRemaining: p.actionsRemaining - 1 } : p)
+    }));
+
+    // Trigger GM Narration for the move
+    const moveMsg = `[MOVIMIENTO] ${self.name} avanza a la posición ${x},${y}.`;
+    await handleSend(moveMsg);
+  };
+
   const handleSend = async (forcedText?: string) => {
     const text = forcedText || inputText;
     const myChar = gameState.players.find(p => p.id === myCharId);
     if (!text.trim() || !myChar) return;
 
-    if (myChar.actionsRemaining <= 0) {
+    if (!forcedText && myChar.actionsRemaining <= 0) {
       alert("Debes pasar el turno.");
       return;
     }
@@ -211,7 +247,7 @@ const App: React.FC = () => {
     setGameState(prev => ({ 
       ...prev, 
       history: [...prev.history, { id: Date.now().toString(), sender: 'player', content: text, playerName: myChar.name, timestamp: Date.now() }],
-      players: prev.players.map(p => p.id === myCharId ? { ...p, actionsRemaining: p.actionsRemaining - 1 } : p)
+      players: prev.players.map(p => p.id === myCharId ? { ...p, actionsRemaining: p.actionsRemaining - (forcedText?.includes("MOVIMIENTO") ? 0 : 1) } : p)
     }));
     
     setInputText('');
@@ -221,12 +257,56 @@ const App: React.FC = () => {
     
     // Process GM Content
     let updatedPlayers = [...gameState.players];
+    let updatedEnemies = [...gameState.enemies];
+    let newCombatMode = gameState.combatMode;
+    let battleMapTriggered = false;
+
     let selfIndex = updatedPlayers.findIndex(p => p.id === myCharId);
     
     if (selfIndex !== -1) {
       const self = updatedPlayers[selfIndex];
       
-      // 1. DAMAGE & SANITY LOGIC
+      // 1. COMBAT TOGGLE
+      if (gmContent.includes("[COMBAT: START]")) {
+          newCombatMode = true;
+          battleMapTriggered = true; // Flag to generate battlemap
+      }
+      if (gmContent.includes("[COMBAT: END]")) {
+          newCombatMode = false;
+          updatedEnemies = []; // Clear enemies on combat end
+      }
+
+      // 2. ENEMY SPAWNING [ENEMY: Name|Size|HP]
+      const enemyMatches = gmContent.matchAll(/\[ENEMY:\s*([^|]+)\|(\d+)\|(\d+)\]/g);
+      for (const match of enemyMatches) {
+          const name = match[1];
+          const size = parseInt(match[2]);
+          const hp = parseInt(match[3]);
+          
+          // Random Spawn location not on player
+          let ex = Math.floor(Math.random() * 14);
+          let ey = Math.floor(Math.random() * 14);
+          
+          const newEnemyId = 'enemy-' + Date.now() + Math.random();
+          updatedEnemies.push({
+              id: newEnemyId,
+              name,
+              size,
+              hp,
+              maxHp: hp,
+              x: ex,
+              y: ey,
+              isDead: false,
+              imageUrl: undefined
+          });
+
+          // Generate Token Image for Enemy
+          gmService.generateEnemyToken(name).then(url => {
+              if (url) updateEnemyImage(newEnemyId, url);
+          });
+      }
+
+      // 3. DAMAGE & SANITY LOGIC
       if (gmContent.toLowerCase().includes("daño") || gmContent.toLowerCase().includes("herida")) {
         self.hp.current = Math.max(0, self.hp.current - 5);
       }
@@ -234,7 +314,7 @@ const App: React.FC = () => {
         self.sanity.current = Math.max(0, self.sanity.current - 10);
       }
       
-      // 2. XP PARSING [XP: 50]
+      // 4. XP PARSING [XP: 50]
       const xpMatch = gmContent.match(/\[XP:\s*(\d+)\]/i);
       if (xpMatch) {
           const xpAmount = parseInt(xpMatch[1]);
@@ -282,7 +362,16 @@ const App: React.FC = () => {
           self.baseAttributes = baseAttrs;
       }
 
-      // 3. FOUND ITEM LOGIC
+      // 5. MOVEMENT PARSING (Fallback if GM moves player)
+      const locMatch = gmContent.match(/\[LOC:\s*(\d+)[,;]\s*(\d+)\]/i);
+      if (locMatch) {
+          const newX = Math.min(13, Math.max(0, parseInt(locMatch[1])));
+          const newY = Math.min(13, Math.max(0, parseInt(locMatch[2])));
+          self.x = newX;
+          self.y = newY;
+      }
+
+      // 6. FOUND ITEM LOGIC
       if (gmContent.toLowerCase().includes("encuentras") || gmContent.toLowerCase().includes("botín") || gmContent.toLowerCase().includes("loot")) {
         const newItem = await gmService.generateLootItem(gmContent.slice(0, 200), self.level);
         if (newItem) {
@@ -309,14 +398,34 @@ const App: React.FC = () => {
 
     setGameState(prev => ({ 
       ...prev, 
-      history: [...prev.history, { id: (Date.now() + 1).toString(), sender: 'gm', content: gmContent.replace(/\[XP:\s*\d+\]/g, ''), timestamp: Date.now() }], // Clean XP tag from display
-      players: updatedPlayers
+      history: [...prev.history, { 
+          id: (Date.now() + 1).toString(), 
+          sender: 'gm', 
+          content: gmContent
+            .replace(/\[XP:\s*\d+\]/g, '')
+            .replace(/\[LOC:\s*\d+[,;]\s*\d+\]/g, '')
+            .replace(/\[COMBAT: START\]/g, '')
+            .replace(/\[COMBAT: END\]/g, '')
+            .replace(/\[ENEMY:[^\]]+\]/g, ''),
+          timestamp: Date.now() 
+      }], 
+      players: updatedPlayers,
+      enemies: updatedEnemies,
+      combatMode: newCombatMode
     }));
     setIsTyping(false);
 
-    if (gmContent.toLowerCase().includes("llegas") || gmContent.toLowerCase().includes("entras")) {
-      const newLocal = await gmService.generateMapImage(gmContent);
-      setGameState(prev => ({ ...prev, localMapUrl: newLocal }));
+    // Map Generation Logic
+    if (battleMapTriggered) {
+         // Force Battlemap generation on combat start
+         setGameState(prev => ({ ...prev, isMapLoading: true }));
+         const battleMapUrl = await gmService.generateBattleMap(gmContent.slice(0, 300));
+         setGameState(prev => ({ ...prev, localMapUrl: battleMapUrl, isMapLoading: false }));
+
+    } else if (!newCombatMode && (gmContent.toLowerCase().includes("llegas") || gmContent.toLowerCase().includes("entras"))) {
+        // Only generate scenic map if NOT in combat mode
+        const newLocal = await gmService.generateMapImage(gmContent);
+        setGameState(prev => ({ ...prev, localMapUrl: newLocal }));
     }
   };
 
@@ -329,8 +438,8 @@ const App: React.FC = () => {
 
   const tokens = gameState.players.map((p, idx) => ({
     id: p.id,
-    x: 2 + (idx % 3) * 4,
-    y: 2 + Math.floor(idx / 3) * 4,
+    x: p.x,
+    y: p.y,
     name: p.name,
     color: p.color,
     isActive: p.id === gameState.activePlayerId,
@@ -442,10 +551,12 @@ const App: React.FC = () => {
       </aside>
 
       <main className="flex-1 flex flex-col h-full overflow-hidden">
-        <header className="h-16 border-b border-white/5 flex items-center justify-between px-8 bg-slate-900/60 backdrop-blur-xl z-50">
+        <header className={`h-16 border-b flex items-center justify-between px-8 backdrop-blur-xl z-50 transition-colors duration-500 ${gameState.combatMode ? 'bg-red-950/30 border-red-500/30' : 'bg-slate-900/60 border-white/5'}`}>
           <div className="flex items-center gap-3">
              <button onClick={() => setShowSheet(true)} className="lg:hidden p-2 text-blue-400"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
-             <span className="cyber-font text-blue-400 font-bold tracking-widest uppercase text-xs">Mesa Virtual Activa</span>
+             <span className={`cyber-font font-bold tracking-widest uppercase text-xs ${gameState.combatMode ? 'text-red-500 animate-pulse' : 'text-blue-400'}`}>
+                 {gameState.combatMode ? 'ALERTA DE COMBATE' : 'Mesa Virtual Activa'}
+             </span>
           </div>
           <div className="flex items-center gap-4">
              <div className="flex -space-x-2">
@@ -461,7 +572,18 @@ const App: React.FC = () => {
 
         <div className="flex-1 flex flex-col lg:flex-row overflow-hidden p-4 gap-4">
           <div className="flex-1 h-full flex flex-col gap-4">
-            <MapGrid worldMapUrl={gameState.worldMapUrl} localMapUrl={gameState.localMapUrl} tokens={tokens} isLoading={gameState.isMapLoading} />
+            <MapGrid 
+                worldMapUrl={gameState.worldMapUrl} 
+                localMapUrl={gameState.localMapUrl} 
+                tokens={tokens} 
+                enemies={gameState.enemies}
+                isLoading={gameState.isMapLoading} 
+                onMove={handleManualMove}
+                combatMode={gameState.combatMode}
+                activePlayerId={gameState.activePlayerId}
+                myCharId={myCharId}
+                maxMovement={myChar ? calculateSpeed(myChar) : 0}
+            />
           </div>
 
           <div className="lg:w-96 flex flex-col bg-slate-900/40 border border-white/5 rounded-3xl overflow-hidden shadow-2xl backdrop-blur-md">

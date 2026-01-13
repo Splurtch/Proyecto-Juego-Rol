@@ -138,7 +138,9 @@ const CharacterCreation: React.FC<Props> = ({ onComplete }) => {
       color: '#' + Math.floor(Math.random()*16777215).toString(16),
       actionsPerTurn: 3,
       actionsRemaining: 3,
-      locationId: 'nexus-start'
+      locationId: 'nexus-start',
+      x: 7, // Default center
+      y: 7  // Default center
     };
     onComplete(newChar);
   };

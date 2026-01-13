@@ -287,6 +287,35 @@ export class GeminiService {
     return undefined;
   }
 
+  async generateBattleMap(sceneDescription: string): Promise<string | undefined> {
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+    try {
+      const prompt = `A perfectly top-down 2D tactical battlemap for a Tabletop RPG. 
+      Subject: ${sceneDescription}. 
+      Style: Digital hand-painted, grid-aligned, high contrast, suitable for a virtual tabletop. 
+      Perspective: Strictly 90-degree top-down (zenithal). No isometric view.
+      `;
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash-image',
+        contents: [{ parts: [{ text: prompt }] }],
+        config: {
+          imageConfig: { aspectRatio: "1:1" }
+        }
+      });
+
+      if (response.candidates?.[0]?.content?.parts) {
+        for (const part of response.candidates[0].content.parts) {
+          if (part.inlineData) {
+            return `data:image/png;base64,${part.inlineData.data}`;
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error generating battlemap:", error);
+    }
+    return undefined;
+  }
+
   async generateItemImage(itemName: string, genre: string): Promise<string | undefined> {
     const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
     try {
@@ -337,13 +366,16 @@ export class GeminiService {
     return undefined;
   }
 
-  async generateTokenImage(charClass: string, genre: string, gender: string, name: string): Promise<string | undefined> {
+  async generateTokenImage(charClass: string, genre: string, gender: string, race: string, name: string): Promise<string | undefined> {
     const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
     try {
-      const prompt = `A top-down zenithal view tabletop RPG token/miniature of: ${name}, a ${gender} ${charClass} from a ${genre} universe. 
-      The character is standing on a small circular base. 
-      Perfect top-down perspective (overhead view), suitable for a digital battlemap.
-      High contrast, strategy game asset style, isolated on black background.
+      // PROMPT OPTIMIZADO PARA PEANA CENITAL
+      const prompt = `
+      A top-down view (zenithal) of a painted tabletop RPG miniature on a circular base (peana).
+      Subject: ${name}, ${gender} ${race} ${charClass}, ${genre} style.
+      Perspective: Strictly 90-degree top-down. The character's head and shoulders are visible, standing on a round base.
+      Style: Realistic miniature painting style, high contrast, isolated on a solid black background.
+      NO ISOMETRIC view. NO PORTRAITS. JUST THE TOKEN.
       `;
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash-image',
@@ -362,6 +394,38 @@ export class GeminiService {
       }
     } catch (error) {
       console.error("Error generating token:", error);
+    }
+    return undefined;
+  }
+
+  async generateEnemyToken(name: string): Promise<string | undefined> {
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+    try {
+      // PROMPT OPTIMIZADO PARA PEANA CENITAL DE ENEMIGO
+      const prompt = `
+      A top-down view (zenithal) of a painted tabletop RPG miniature on a circular base (peana).
+      Subject: Enemy Monster - ${name}.
+      Perspective: Strictly 90-degree top-down. The creature stands on a round base.
+      Style: Realistic miniature painting style, menacing, high contrast, isolated on a solid black background.
+      NO ISOMETRIC view. NO PORTRAITS. JUST THE TOKEN.
+      `;
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash-image',
+        contents: [{ parts: [{ text: prompt }] }],
+        config: {
+          imageConfig: { aspectRatio: "1:1" }
+        }
+      });
+
+      if (response.candidates?.[0]?.content?.parts) {
+        for (const part of response.candidates[0].content.parts) {
+          if (part.inlineData) {
+            return `data:image/png;base64,${part.inlineData.data}`;
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error generating enemy token:", error);
     }
     return undefined;
   }

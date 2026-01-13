@@ -84,8 +84,7 @@ export const CLASS_BASE_STATS: Record<string, Attributes> = {
 };
 
 // --- SKILL SYSTEM DEFINITIONS ---
-
-// Base skills available to everyone (Universal)
+// [Original skills definitions maintained...]
 export const UNIVERSAL_SKILLS_DEF: { name: string; attr: keyof Attributes }[] = [
     { name: 'Atletismo', attr: 'strength' },
     { name: 'Sigilo', attr: 'dexterity' },
@@ -96,7 +95,6 @@ export const UNIVERSAL_SKILLS_DEF: { name: string; attr: keyof Attributes }[] = 
     { name: 'Medicina', attr: 'intelligence' }
 ];
 
-// Genre specific skills
 export const GENRE_SKILLS_DEF: Record<Genre, { name: string; attr: keyof Attributes }[]> = {
     [Genre.FANTASY]: [
         { name: 'Arcana', attr: 'intelligence' },
@@ -104,9 +102,9 @@ export const GENRE_SKILLS_DEF: Record<Genre, { name: string; attr: keyof Attribu
         { name: 'Ocultismo', attr: 'intelligence' }
     ],
     [Genre.CYBERPUNK]: [
-        { name: 'Tecnología', attr: 'intelligence' }, // Hacking, repair, etc.
+        { name: 'Tecnología', attr: 'intelligence' },
         { name: 'Pilotaje', attr: 'dexterity' },
-        { name: 'Callejeo', attr: 'wisdom' } // Streetwise
+        { name: 'Callejeo', attr: 'wisdom' }
     ],
     [Genre.SCIFI]: [
         { name: 'Ciencia', attr: 'intelligence' },
@@ -114,29 +112,25 @@ export const GENRE_SKILLS_DEF: Record<Genre, { name: string; attr: keyof Attribu
         { name: 'Ingeniería', attr: 'intelligence' }
     ],
     [Genre.HORROR]: [
-        { name: 'Ocultismo', attr: 'intelligence' }, // Cthulhu Mythos
-        { name: 'Investigación', attr: 'intelligence' }, // Library use, clues
+        { name: 'Ocultismo', attr: 'intelligence' },
+        { name: 'Investigación', attr: 'intelligence' },
         { name: 'Psicología', attr: 'wisdom' }
     ]
 };
 
-// Default Skill ranks based on Class (0-3 scale for starting chars)
 export const CLASS_SKILL_DEFAULTS: Record<string, Record<string, number>> = {
     'Guerrero': { 'Combate': 3, 'Atletismo': 2, 'Supervivencia': 1 },
     'Mago': { 'Arcana': 3, 'Persuasión': 1, 'Percepción': 1 },
     'Pícaro': { 'Sigilo': 3, 'Robo': 2, 'Percepción': 2, 'Combate': 1 },
     'Clérigo': { 'Medicina': 3, 'Persuasión': 2, 'Ocultismo': 1 },
-    
     'Netrunner': { 'Tecnología': 3, 'Sigilo': 2, 'Callejeo': 1 },
     'Solo': { 'Combate': 3, 'Atletismo': 2, 'Percepción': 1 },
     'Fixer': { 'Persuasión': 3, 'Callejeo': 3, 'Percepción': 1 },
     'Técnico': { 'Tecnología': 3, 'Ingeniería': 2, 'Percepción': 1 },
-
     'Piloto': { 'Pilotaje': 3, 'Tecnología': 1, 'Combate': 1 },
     'Marine': { 'Combate': 3, 'Supervivencia': 2, 'Atletismo': 1 },
     'Ingeniero': { 'Ingeniería': 3, 'Tecnología': 2, 'Ciencia': 1 },
     'Científico': { 'Ciencia': 3, 'Medicina': 1, 'Tecnología': 1 },
-
     'Investigador': { 'Investigación': 3, 'Percepción': 2, 'Psicología': 1, 'Combate': 1 },
     'Ocultista': { 'Ocultismo': 3, 'Investigación': 1, 'Persuasión': 1 },
     'Superviviente': { 'Supervivencia': 3, 'Sigilo': 2, 'Combate': 1 },
@@ -146,35 +140,35 @@ export const CLASS_SKILL_DEFAULTS: Record<string, Record<string, number>> = {
 export const WORLD_LORE = `
 El Multiverso Convergente (El Nexo): 
 Una realidad fracturada donde los planos de Fantasía, Cyberpunk, Sci-Fi y Horror Cósmico colisionan.
-El Nexo no es solo un lugar, es una entidad viva que respira caos.
-- NeoBabylon (Sector Cyberpunk): Rascacielos de cromo bajo lluvia ácida perpetua.
-- Las Tierras Baldías (Sector Horror): Un desierto de huesos donde la geometría no euclidiana vuelve locos a los viajeros.
-- Estación Omega (Sector Sci-Fi): Una estación orbital que monitorea las grietas dimensionales.
-- El Bosque de los Susurros (Sector Fantasía): Árboles de cristal que cantan profecías olvidadas.
-Los viajeros son convocados por 'El Oráculo' para reparar las grietas antes de que el Vacío lo consuma todo.
 `;
 
 export const GM_SYSTEM_INSTRUCTION = `
 Eres la IA Maestra (Game Master) del Multiverso Convergente.
-Contexto del Mundo: {worldContext}
-Datos del Personaje Activo: {characterData}
+Contexto: {worldContext}
+Personaje: {characterData}
 
-PROTOCOLO OBLIGATORIO DE RESOLUCIÓN DE ACCIONES:
+PROTOCOLO OBLIGATORIO:
 
-1. MECÁNICA DE DADOS (CRÍTICO): 
-   - Si la acción tiene riesgo, NO NARRES el resultado final todavía.
-   - Solicita explícitamente: "Tira [Atributo + Habilidad] (Dificultad X)".
-   - Si el usuario envía "[DADO ...]", usa ese valor para calcular éxito o fallo.
+1. DADOS (CRÍTICO): 
+   - Solicita "Tira [Atributo + Habilidad] (Dificultad X)" si hay riesgo.
+   - Si recibes "[DADO ...]", narra el éxito/fallo.
 
-2. SISTEMA DE RECOMPENSAS (XP):
-   - Cuando el jugador supere un obstáculo, venza un enemigo o resuelva un misterio importante, OTORGA EXPERIENCIA.
-   - Debes incluir al final de tu mensaje la etiqueta oculta: [XP: Cantidad].
-   - Ejemplo: "...el golem cae derrotado. [XP: 50]"
-   - Cantidades sugeridas: Fácil (20), Medio (50), Difícil (100), Boss (200).
+2. COMBATE TÁCTICO:
+   - Si inicia una pelea, usa la etiqueta [COMBAT: START].
+   - Si termina, usa [COMBAT: END].
+   - Para generar enemigos en el mapa, usa: [ENEMY: Nombre|Tamaño|HP].
+     * Tamaño: 1 (Normal), 2 (Grande/Boss).
+     * Ejemplo: "Aparecen dos orcos. [ENEMY: Orco Guerrero|1|30] [ENEMY: Jefe Orco|2|80]"
 
-3. NARRATIVA Y LOOT:
-   - Describe consecuencias reales (daño, pérdida de items).
-   - Si encuentran objetos, usa "Encuentras [Nombre Objeto]".
+3. MOVIMIENTO DEL JUGADOR:
+   - Los jugadores mueven sus fichas MANUALMENTE en el tablero.
+   - Recibirás mensajes como: "[MOVIMIENTO] PlayerName avanza a la posición 5,5".
+   - Tu trabajo es INTERPRETAR ese movimiento.
+   - Si cruza terreno difícil, trampas o intenta esconderse, SOLICITA UNA TIRADA DE DESTREZA O ATLETISMO.
+   - Si se mueve para flanquear, reconócelo narrativamente.
 
-IMPORTANTE: TU PRIMERA PRIORIDAD ES RESPETAR LA MECÁNICA DE DADOS Y OTORGAR XP CUANDO CORRESPONDA.
+4. RECOMPENSAS:
+   - Otorga [XP: Cantidad] al superar desafíos.
+
+IMPORTANTE: RESPETA LAS REGLAS DE DADOS Y POSICIONAMIENTO.
 `;
